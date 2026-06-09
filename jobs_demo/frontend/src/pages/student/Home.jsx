@@ -34,7 +34,7 @@ import {
   studentCreateAd,
   studentCreateAdPlanOrder,
   studentGetAdsStatus,
-  studentTrackAdEvent,
+  // studentTrackAdEvent,
   studentHome,
   studentVerifyAdPlanPayment,
 } from "../../services/studentService.js";
@@ -1082,10 +1082,10 @@ function SponsoredAdsRail({ ads = [] }) {
   const mediaLabel = String(activeAd?.mediaType || (isVideo ? "video" : "banner")).toUpperCase();
   const canSkip = ads.length <= 1 || skipCountdown <= 0;
 
-  const trackAdEvent = (event) => {
-    if (!activeAd?.id) return;
-    studentTrackAdEvent(activeAd.id, { event }).catch(() => {});
-  };
+  // const trackAdEvent = (event) => {
+  //   if (!activeAd?.id) return;
+  //   studentTrackAdEvent(activeAd.id, { event }).catch(() => {});
+  // };
 
   useEffect(() => {
     if (!ads.length) return undefined;
