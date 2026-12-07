@@ -22,7 +22,8 @@ const AUTH_SLIDES = [
       "linear-gradient(145deg, rgba(11, 35, 114, 0.82) 0%, rgba(37, 99, 235, 0.72) 38%, rgba(59, 130, 246, 0.42) 66%, rgba(249, 115, 22, 0.28) 100%)",
   },
   {
-    src: "/videos/jobs-hero-anime-meeting.mp4",
+    // Keep the company slide lightweight so it starts promptly on mobile networks.
+    src: "/videos/jobs-hero-collaboration.mp4",
     eyebrow: "Company Work",
     title: "See daily company workspaces, hiring meetings, and team collaboration",
     description:
@@ -83,8 +84,10 @@ export default function AuthShowcase({
   panelActionTo,
 }) {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [failedVideos, setFailedVideos] = useState(() => new Set());
   const activeSlide = AUTH_SLIDES[currentSlide];
   const ActiveIcon = activeSlide.icon;
+  const activeVideoFailed = failedVideos.has(activeSlide.src);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -97,21 +100,22 @@ export default function AuthShowcase({
   return (
     <div className="relative h-full min-h-[430px] overflow-hidden rounded-[34px] border border-white/50 bg-[#0f1c5a] text-white shadow-[0_28px_90px_rgba(37,99,235,0.20)]">
       <div className="absolute inset-0">
-        {AUTH_SLIDES.map((slide, index) => (
+        {!activeVideoFailed ? (
           <video
-            key={slide.src}
+            key={activeSlide.src}
             autoPlay
             muted
             loop
             playsInline
-            preload="metadata"
-            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
-              index === currentSlide ? "opacity-100" : "opacity-0"
-            }`}
+            preload="none"
+            onError={() =>
+              setFailedVideos((previous) => new Set([...previous, activeSlide.src]))
+            }
+            className="absolute inset-0 h-full w-full object-cover object-center"
           >
-            <source src={slide.src} type="video/mp4" />
+            <source src={activeSlide.src} type="video/mp4" />
           </video>
-        ))}
+        ) : null}
         <div
           className="absolute inset-0 transition-[background] duration-700"
           style={{ background: activeSlide.overlay }}
