@@ -1878,11 +1878,15 @@ export default function CareerPulsePage() {
   useEffect(() => {
     if (viewMode !== "reels") return undefined;
 
+    const root = document.documentElement;
     const previousOverflow = document.body.style.overflow;
+    const previousRootOverflow = root.style.overflow;
     document.body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      root.style.overflow = previousRootOverflow;
     };
   }, [viewMode]);
 
@@ -3501,10 +3505,10 @@ export default function CareerPulsePage() {
   const reelsOverlay =
     viewMode === "reels" && typeof document !== "undefined"
       ? createPortal(
-          <div className="fixed inset-0 z-[89] h-[100dvh] overflow-hidden bg-[radial-gradient(circle_at_top,#ffffff_0%,#f7f4ee_42%,#efe7db_100%)] text-slate-900">
+          <div className="fixed inset-0 z-[9999] h-screen w-screen overflow-hidden bg-[radial-gradient(circle_at_top,#ffffff_0%,#f7f4ee_42%,#efe7db_100%)] text-slate-900" style={{ height: "100dvh" }}>
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.72),rgba(245,240,232,0.96))]" />
 
-            <div className="relative grid h-full min-h-0 grid-cols-1 xl:grid-cols-[96px_minmax(0,1fr)_360px]">
+            <div className="relative grid h-full w-full min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)] xl:grid-cols-[96px_minmax(0,1fr)_360px]">
               <aside className="hidden border-r border-black/5 bg-white/78 backdrop-blur xl:flex xl:flex-col xl:items-center xl:justify-between xl:px-3 xl:py-6">
                 <div className="flex flex-col items-center gap-3">
                   <button
@@ -3536,7 +3540,7 @@ export default function CareerPulsePage() {
                 </div>
               </aside>
 
-              <section className="relative min-h-0">
+              <section className="relative h-full min-h-0 min-w-0">
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
                   <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 shadow-sm backdrop-blur">
                     Reels
@@ -3558,7 +3562,7 @@ export default function CareerPulsePage() {
                 <div
                   ref={reelViewportRef}
                   tabIndex={-1}
-                  className="h-full min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-y-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  className="h-full min-h-0 w-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
                   {reelPosts.length ? (
                     reelPosts.map((post, index) => (
