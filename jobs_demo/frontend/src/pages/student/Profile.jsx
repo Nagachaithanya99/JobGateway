@@ -2587,6 +2587,7 @@ export default function Profile() {
     const file=e.target.files?.[0];if(!file)return;
     const allowed=[".pdf",".doc",".docx"].some(x=>file.name.toLowerCase().endsWith(x));
     if(!allowed){toast("Only PDF, DOC, DOCX allowed","error");e.target.value="";return;}
+    if(file.size>10*1024*1024){toast("Resume must be 10 MB or smaller","error");e.target.value="";return;}
     try{
       setUploadingResume(true);
       const t=await getToken();

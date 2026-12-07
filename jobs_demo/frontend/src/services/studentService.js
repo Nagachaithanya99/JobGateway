@@ -71,7 +71,9 @@ export const uploadResume = async (file, token) => {
   return api.post(
     "/student/profile/upload-resume",
     fd,
-    authConfig(token, { headers: { "Content-Type": "multipart/form-data" } })
+    // Let the browser add the multipart boundary. A manually set header can
+    // leave the request without a valid boundary on mobile browsers.
+    authConfig(token)
   );
 };
  
