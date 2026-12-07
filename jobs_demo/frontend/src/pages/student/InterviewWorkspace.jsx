@@ -25,11 +25,7 @@ import {
 } from "../../utils/media.js";
 import { getApiOrigin } from "../../utils/apiBaseUrl.js";
 import useVirtualBackground from "../../hooks/useVirtualBackground.js";
-
-const ICE_CONFIG = {
-  iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }],
-  iceCandidatePoolSize: 8,
-};
+import { INTERVIEW_ICE_CONFIG } from "../../utils/interviewIceConfig.js";
 
 const TOOL_PANEL_POSITION_KEY = "jobgateway_student_interview_tool_panel_position";
 
@@ -350,7 +346,7 @@ export default function StudentInterviewWorkspace() {
     const localStream = localStreamRef.current;
     if (!localStream) return null;
 
-    const peer = new RTCPeerConnection(ICE_CONFIG);
+    const peer = new RTCPeerConnection(INTERVIEW_ICE_CONFIG);
     adminMonitorPeerRef.current = peer;
     const audioTracks = localStream.getAudioTracks();
     const outgoingVideoTrack = await getOutgoingVideoTrack(localStream);
@@ -854,7 +850,7 @@ export default function StudentInterviewWorkspace() {
       const stream = await ensureLocalMedia();
       setJoined(true);
       setMeetingActive(true);
-      const pc = new RTCPeerConnection(ICE_CONFIG);
+      const pc = new RTCPeerConnection(INTERVIEW_ICE_CONFIG);
       peerRef.current = pc;
       const audioTracks = stream.getAudioTracks();
       const outgoingVideoTrack = await getOutgoingVideoTrack(stream);
@@ -924,6 +920,7 @@ export default function StudentInterviewWorkspace() {
 
       pc.oniceconnectionstatechange = () => {
         if (pc.iceConnectionState === "failed") {
+          setMsg("Video could not connect. Confirm both people opened the same interview and add TURN server settings for mobile or restricted networks.");
           try {
             pc.restartIce?.();
           } catch {

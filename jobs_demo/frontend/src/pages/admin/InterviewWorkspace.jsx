@@ -9,10 +9,7 @@ import {
 } from "../../services/interviewsService.js";
 import { getApiOrigin } from "../../utils/apiBaseUrl.js";
 import { showSweetToast } from "../../utils/sweetAlert.js";
-
-const ICE_CONFIG = {
-  iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }],
-};
+import { INTERVIEW_ICE_CONFIG } from "../../utils/interviewIceConfig.js";
 
 function candidateKey(candidateLike) {
   const rawIdx = Number(candidateLike?.sdpMLineIndex);
@@ -292,7 +289,7 @@ export default function AdminInterviewWorkspace() {
     const { peerRef, streamRef, videoRef } = getMonitorRefs(targetRole);
     if (peerRef.current) return;
 
-    const peer = new RTCPeerConnection(ICE_CONFIG);
+    const peer = new RTCPeerConnection(INTERVIEW_ICE_CONFIG);
     peerRef.current = peer;
     setMonitorStatus((prev) => ({ ...prev, [targetRole]: "connecting" }));
 

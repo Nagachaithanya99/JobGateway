@@ -1,5 +1,15 @@
 # React + Vite
 
+## Interview video
+
+The company and candidate must join the **same interview record**. For connections across mobile carrier networks or restrictive firewalls, configure `VITE_WEBRTC_ICE_SERVERS` in every frontend deployment with TURN server credentials supplied by your TURN provider. The value must be a JSON array of WebRTC ICE server objects, for example:
+
+```env
+VITE_WEBRTC_ICE_SERVERS=[{"urls":"turn:turn.example.com:3478","username":"<ephemeral-username>","credential":"<ephemeral-credential>"}]
+```
+
+The app keeps Google STUN servers as a fallback. TURN credentials are included in the browser bundle, so use short-lived credentials from your provider rather than permanent secrets.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
