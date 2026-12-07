@@ -247,14 +247,14 @@ export function ReelSlide({
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center px-1 py-1 md:px-6">
+    <div className="flex h-full min-h-0 items-center justify-center px-1 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-[max(0.25rem,env(safe-area-inset-top))] md:px-6">
       <motion.article
         initial={false}
         animate={{ opacity: isActive ? 1 : 0.62, scale: isActive ? 1 : 0.97 }}
         transition={{ duration: 0.22 }}
         className="relative flex w-full items-center justify-center gap-5"
       >
-        <div className="relative aspect-[9/16] w-full max-w-[430px] overflow-hidden rounded-[34px] border border-white/10 bg-[#050505] text-white shadow-[0_42px_120px_rgba(0,0,0,0.34)] md:w-[430px] md:shrink-0">
+        <div className="relative aspect-[9/16] max-h-full w-full max-w-[430px] overflow-hidden rounded-[24px] border border-white/10 bg-[#050505] text-white shadow-[0_42px_120px_rgba(0,0,0,0.34)] sm:rounded-[34px] md:w-[430px] md:shrink-0">
           {safetyHidden ? (
             <SafetyRemovedPanel />
           ) : (

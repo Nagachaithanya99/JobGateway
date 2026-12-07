@@ -107,7 +107,7 @@ const reelReportReasonOptions = [
 ];
 
 function defaultComposer() {
-  return { type: "reel", headline: "", content: "", visibility: "everyone", file: null, mediaModeration: null };
+  return { type: "reel", headline: "", content: "", visibility: "everyone", file: null, mediaModeration: null, filter: "none", videoStart: 0, videoEnd: 0, videoMuted: false, videoSpeed: 1 };
 }
 
 function defaultCommentsPanel() {
@@ -126,7 +126,286 @@ function defaultStoryComposer() {
     expiryMode: "24h",
     customExpiresAt: "",
     music: null,
+    filter: "none",
+    textOverlay: "",
+    videoStart: 0,
+    videoEnd: 0,
+    videoMuted: false,
+    videoSpeed: 1,
+    crop: "cover",
+    rotation: 0,
+    flipX: false,
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+    blur: 0,
+    overlayFile: null,
+    overlayX: 50,
+    overlayY: 50,
+    overlayScale: 30,
+    textPosition: "bottom",
+    textColor: "#ffffff",
+    textBackground: true,
+    sticker: "",
+    borderColor: "#ffffff",
+    borderWidth: 0,
+    backgroundColor: "#111111",
+    vignette: 0,
+    grain: 0,
+    shadow: false,
+    rounded: 0,
+    toolsOpen: false,
+    activeTool: "Adjust",
   };
+}
+
+const mediaFilters = [
+  { value: "none", label: "Original", css: "none" },
+  { value: "bright", label: "Bright", css: "brightness(1.15) saturate(1.15)" },
+  { value: "warm", label: "Warm", css: "sepia(.2) saturate(1.25)" },
+  { value: "mono", label: "Mono", css: "grayscale(1) contrast(1.08)" },
+  { value: "soft", label: "Soft", css: "contrast(.9) saturate(.85) brightness(1.06)" },
+];
+
+function canvasFilterFor(value) {
+  return mediaFilters.find((filter) => filter.value === value)?.css || "none";
+}
+
+const storyToolOptions = [
+  { label: "Crop", key: "Crop" }, { label: "Resize", key: "Resize" }, { label: "Rotate", key: "Rotate" },
+  { label: "Flip", key: "Flip" }, { label: "Brightness", key: "Brightness" }, { label: "Contrast", key: "Contrast" },
+  { label: "Saturation", key: "Saturation" }, { label: "Blur", key: "Blur" }, { label: "Vignette", key: "Vignette" },
+  { label: "Grain", key: "Grain" }, { label: "Border", key: "Border" }, { label: "Corners", key: "Corners" },
+  { label: "Shadow", key: "Shadow" }, { label: "Background", key: "Background" }, { label: "Overlay image", key: "Overlay" },
+  { label: "Overlay size", key: "Overlay size" }, { label: "Overlay position", key: "Overlay position" }, { label: "Text", key: "Text" },
+  { label: "Text color", key: "Text color" }, { label: "Text placement", key: "Text placement" }, { label: "Text backdrop", key: "Text backdrop" },
+  { label: "Emoji", key: "Emoji" }, { label: "Warm filter", key: "Warm" }, { label: "Bright filter", key: "Bright" },
+  { label: "Mono filter", key: "Mono" }, { label: "Soft filter", key: "Soft" }, { label: "Speed", key: "Speed" },
+  { label: "Trim", key: "Trim" }, { label: "Mute", key: "Mute" }, { label: "Caption", key: "Caption" },
+  { label: "Music", key: "Music" }, { label: "Expiry", key: "Expiry" },
+];
+
+function getStoryToolValue(state, key) {
+  const values = {
+    Crop: state.crop, Resize: state.crop, Rotate: state.rotation, Flip: state.flipX,
+    Brightness: state.brightness, Contrast: state.contrast, Saturation: state.saturation,
+    Blur: state.blur, Vignette: state.vignette, Grain: state.grain, Border: state.borderWidth,
+    Corners: state.rounded, Shadow: state.shadow, Background: state.backgroundColor,
+    "Overlay size": state.overlayScale, "Overlay position": state.overlayX, "Text color": state.textColor,
+    "Text placement": state.textPosition, "Text backdrop": state.textBackground,
+    Speed: state.videoSpeed, Trim: state.videoStart, Mute: state.videoMuted,
+  };
+  return values[key];
+}
+
+function editImageFile(file, filterName) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        URL.revokeObjectURL(url);
+        reject(new Error("Image editing is unavailable in this browser."));
+        return;
+      }
+      context.filter = canvasFilterFor(filterName);
+      context.drawImage(image, 0, 0);
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(url);
+        if (!blob) {
+          reject(new Error("Could not export the edited image."));
+          return;
+        }
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + "-edited.jpg", { type: "image/jpeg", lastModified: Date.now() }));
+      }, "image/jpeg", 0.92);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not open this image."));
+    };
+    image.src = url;
+  });
+}
+
+async function renderStoryImageFile(state) {
+  const mainUrl = URL.createObjectURL(state.file);
+  const mainImage = new Image();
+  try {
+    await new Promise((resolve, reject) => {
+      mainImage.onload = resolve;
+      mainImage.onerror = () => reject(new Error("Could not open story image."));
+      mainImage.src = mainUrl;
+    });
+    const width = 1080;
+    const height = 1920;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image editor is unavailable in this browser.");
+    context.fillStyle = state.backgroundColor || "#111111";
+    context.fillRect(0, 0, width, height);
+    context.save();
+    const scale = state.crop === "contain" ? Math.min(width / mainImage.width, height / mainImage.height) : Math.max(width / mainImage.width, height / mainImage.height);
+    const drawWidth = mainImage.width * scale;
+    const drawHeight = mainImage.height * scale;
+    context.translate(width / 2, height / 2);
+    context.rotate((Number(state.rotation || 0) * Math.PI) / 180);
+    context.scale(state.flipX ? -1 : 1, 1);
+    context.filter = `brightness(${state.brightness}%) contrast(${state.contrast}%) saturate(${state.saturation}%) blur(${state.blur}px) ${canvasFilterFor(state.filter)}`;
+    if (state.shadow) {
+      context.shadowColor = "rgba(0,0,0,.55)";
+      context.shadowBlur = 35;
+      context.shadowOffsetY = 18;
+    }
+    context.drawImage(mainImage, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    context.restore();
+
+    if (state.overlayFile) {
+      const overlayUrl = URL.createObjectURL(state.overlayFile);
+      const overlay = new Image();
+      try {
+        await new Promise((resolve, reject) => {
+          overlay.onload = resolve;
+          overlay.onerror = () => reject(new Error("Could not open the overlay image."));
+          overlay.src = overlayUrl;
+        });
+        const overlaySize = width * (Number(state.overlayScale || 30) / 100);
+        const overlayHeight = overlaySize * (overlay.height / overlay.width);
+        context.drawImage(overlay, width * (Number(state.overlayX || 50) / 100) - overlaySize / 2, height * (Number(state.overlayY || 50) / 100) - overlayHeight / 2, overlaySize, overlayHeight);
+      } finally {
+        URL.revokeObjectURL(overlayUrl);
+      }
+    }
+
+    if (state.textOverlay) {
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = "bold 64px system-ui, sans-serif";
+      const y = state.textPosition === "top" ? height * 0.14 : state.textPosition === "center" ? height / 2 : height * 0.86;
+      const lines = String(state.textOverlay).split("\n").slice(0, 4);
+      lines.forEach((line, index) => {
+        const lineY = y + (index - (lines.length - 1) / 2) * 76;
+        if (state.textBackground) {
+          const metrics = context.measureText(line);
+          context.fillStyle = state.textBackground ? "rgba(0,0,0,.42)" : "rgba(0,0,0,0)";
+          context.fillRect((width - metrics.width) / 2 - 24, lineY - 40, metrics.width + 48, 80);
+        }
+        context.fillStyle = state.textColor || "#ffffff";
+        context.fillText(line, width / 2, lineY, width * 0.9);
+      });
+    }
+    if (state.sticker) {
+      context.font = "150px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.fillText(state.sticker, width / 2, height * 0.68);
+    }
+    if (Number(state.vignette || 0) > 0) {
+      const gradient = context.createRadialGradient(width / 2, height / 2, width * 0.15, width / 2, height / 2, height * 0.62);
+      gradient.addColorStop(0, "rgba(0,0,0,0)");
+      gradient.addColorStop(1, `rgba(0,0,0,${Math.min(0.8, Number(state.vignette) / 100)})`);
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+    }
+    if (Number(state.grain || 0) > 0) {
+      const grainCanvas = document.createElement("canvas");
+      grainCanvas.width = 120;
+      grainCanvas.height = 120;
+      const grainContext = grainCanvas.getContext("2d");
+      const pixels = grainContext.createImageData(120, 120);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const value = Math.random() * 255;
+        pixels.data[i] = value;
+        pixels.data[i + 1] = value;
+        pixels.data[i + 2] = value;
+        pixels.data[i + 3] = Number(state.grain) * 1.3;
+      }
+      grainContext.putImageData(pixels, 0, 0);
+      context.drawImage(grainCanvas, 0, 0, width, height);
+    }
+    if (Number(state.borderWidth || 0) > 0) {
+      context.strokeStyle = state.borderColor || "#ffffff";
+      context.lineWidth = Number(state.borderWidth) * 4;
+      context.strokeRect(context.lineWidth / 2, context.lineWidth / 2, width - context.lineWidth, height - context.lineWidth);
+    }
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) throw new Error("Could not render the edited story image.");
+    return new File([blob], state.file.name.replace(/\.[^.]+$/, "") + "-story-edit.jpg", { type: "image/jpeg", lastModified: Date.now() });
+  } finally {
+    URL.revokeObjectURL(mainUrl);
+  }
+}
+
+async function editComposerMediaFile(composer) {
+  if (!composer.file) return null;
+  const isVideo = String(composer.file.type || "").startsWith("video/");
+  if (!isVideo) return composer.filter === "none" ? composer.file : editImageFile(composer.file, composer.filter);
+  if (composer.filter === "none" && Number(composer.videoStart || 0) === 0 && !composer.videoMuted && Number(composer.videoSpeed || 1) === 1) return composer.file;
+
+  const url = URL.createObjectURL(composer.file);
+  const video = document.createElement("video");
+  video.src = url;
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = () => reject(new Error("Could not open this video."));
+    });
+    const start = Math.min(Math.max(0, Number(composer.videoStart || 0)), Math.max(0, video.duration - 0.25));
+    const end = Math.min(video.duration, Number(composer.videoEnd || video.duration));
+    if (end <= start) throw new Error("Video end must be after the start point.");
+    video.currentTime = start;
+    await new Promise((resolve) => { video.onseeked = resolve; });
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context || !canvas.width || !canvas.height || typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+      throw new Error("Video editing is not supported in this browser. You can still upload the original video.");
+    }
+    context.filter = canvasFilterFor(composer.filter);
+    const stream = canvas.captureStream(30);
+    const sourceStream = video.captureStream?.();
+    if (!composer.videoMuted) sourceStream?.getAudioTracks().forEach((track) => stream.addTrack(track));
+    const mimeType = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type)) || "";
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    const chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
+    const complete = new Promise((resolve, reject) => {
+      recorder.onerror = () => reject(new Error("Video export failed."));
+      recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "video/webm" }));
+    });
+    const drawFrame = () => {
+      if (video.paused || video.ended) return;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(drawFrame);
+    };
+    recorder.start(200);
+    video.playbackRate = Math.min(2, Math.max(0.5, Number(composer.videoSpeed || 1)));
+    await video.play();
+    drawFrame();
+    await new Promise((resolve) => {
+      video.ontimeupdate = () => {
+        if (video.currentTime >= end) {
+          video.pause();
+          resolve();
+        }
+      };
+    });
+    recorder.stop();
+    const blob = await complete;
+    if (!blob.size) throw new Error("Could not export the edited video.");
+    const extension = blob.type.includes("mp4") ? ".mp4" : ".webm";
+    return new File([blob], composer.file.name.replace(/\.[^.]+$/, "") + `-edited${extension}`, { type: blob.type, lastModified: Date.now() });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function defaultStoryViewer() {
@@ -415,6 +694,8 @@ export default function CareerPulsePage() {
   const [pendingReelStartId, setPendingReelStartId] = useState("");
   const [storyComposerOpen, setStoryComposerOpen] = useState(false);
   const [storyComposer, setStoryComposer] = useState(defaultStoryComposer());
+  const [storyToolMenuOpen, setStoryToolMenuOpen] = useState(false);
+  const [storyToolSearch, setStoryToolSearch] = useState("");
   const [storyPreview, setStoryPreview] = useState("");
   const [storyDragActive, setStoryDragActive] = useState(false);
   const [storyMusicPickerOpen, setStoryMusicPickerOpen] = useState(false);
@@ -810,6 +1091,7 @@ export default function CareerPulsePage() {
 
   const openStoryComposer = () => {
     setStoryViewer(defaultStoryViewer());
+    setStoryComposer(defaultStoryComposer());
     setStoryComposerOpen(true);
   };
 
@@ -1019,6 +1301,7 @@ export default function CareerPulsePage() {
         file,
         mediaModeration: moderation,
         music: isImage ? prev.music : null,
+        videoEnd: isImage ? 0 : 60,
       }));
     } finally {
       setBusyFlag("story-media-scan", false);
@@ -1028,6 +1311,31 @@ export default function CareerPulsePage() {
       return;
     }
     setStoryPreview("");
+  };
+
+  const handleStoryOverlayFile = (file) => {
+    if (!file) return;
+    if (!String(file.type || "").startsWith("image/")) {
+      setToast({ show: true, tone: "error", message: "Choose an image for the story overlay." });
+      return;
+    }
+    setStoryComposer((prev) => ({ ...prev, overlayFile: file }));
+  };
+
+  const changeStoryTool = (tool) => {
+    setStoryComposer((prev) => {
+      const next = { ...prev, activeTool: tool.key };
+      if (tool.key === "Rotate") next.rotation = (Number(prev.rotation || 0) + 90) % 360;
+      if (tool.key === "Flip") next.flipX = !prev.flipX;
+      if (tool.key === "Warm") next.filter = prev.filter === "warm" ? "none" : "warm";
+      if (tool.key === "Bright") next.filter = prev.filter === "bright" ? "none" : "bright";
+      if (tool.key === "Mono") next.filter = prev.filter === "mono" ? "none" : "mono";
+      if (tool.key === "Soft") next.filter = prev.filter === "soft" ? "none" : "soft";
+      if (tool.key === "Shadow") next.shadow = !prev.shadow;
+      if (tool.key === "Mute") next.videoMuted = !prev.videoMuted;
+      if (tool.key === "Crop") next.crop = prev.crop === "cover" ? "contain" : "cover";
+      return next;
+    });
   };
 
   const openStoryFilePicker = () => {
@@ -2248,7 +2556,8 @@ export default function CareerPulsePage() {
         }
       }
       if (composer.file) {
-        const uploadRes = await uploadSocialMedia(composer.file);
+        const uploadFile = await editComposerMediaFile(composer);
+        const uploadRes = await uploadSocialMedia(uploadFile);
         uploadPayload = uploadRes?.data || null;
       }
 
@@ -2333,10 +2642,18 @@ export default function CareerPulsePage() {
           return;
         }
       }
-      const uploadRes = await uploadSocialMedia(storyComposer.file);
+      const hasImageEdits = isImageStory && (
+        storyComposer.filter !== "none" || storyComposer.overlayFile || storyComposer.textOverlay || storyComposer.sticker ||
+        storyComposer.rotation || storyComposer.flipX || Number(storyComposer.brightness) !== 100 ||
+        Number(storyComposer.contrast) !== 100 || Number(storyComposer.saturation) !== 100 ||
+        Number(storyComposer.blur) || Number(storyComposer.vignette) || Number(storyComposer.grain) ||
+        Number(storyComposer.borderWidth) || storyComposer.shadow || storyComposer.crop === "contain"
+      );
+      const uploadFile = hasImageEdits ? await renderStoryImageFile(storyComposer) : storyComposer.file;
+      const uploadRes = await uploadSocialMedia(uploadFile);
       const uploadPayload = uploadRes?.data || null;
       const payload = {
-        caption: String(storyComposer.caption || "").trim(),
+        caption: [String(storyComposer.textOverlay || "").trim(), String(storyComposer.caption || "").trim()].filter(Boolean).join("\n"),
         mediaUrl: uploadPayload?.mediaUrl || "",
         mediaPublicId: uploadPayload?.publicId || "",
         mediaResourceType: uploadPayload?.resourceType || "",
@@ -3184,10 +3501,10 @@ export default function CareerPulsePage() {
   const reelsOverlay =
     viewMode === "reels" && typeof document !== "undefined"
       ? createPortal(
-          <div className="fixed inset-0 z-[89] bg-[radial-gradient(circle_at_top,#ffffff_0%,#f7f4ee_42%,#efe7db_100%)] text-slate-900">
+          <div className="fixed inset-0 z-[89] h-[100dvh] overflow-hidden bg-[radial-gradient(circle_at_top,#ffffff_0%,#f7f4ee_42%,#efe7db_100%)] text-slate-900">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.72),rgba(245,240,232,0.96))]" />
 
-            <div className="relative grid h-[100dvh] xl:grid-cols-[96px_minmax(0,1fr)_360px]">
+            <div className="relative grid h-full min-h-0 grid-cols-1 xl:grid-cols-[96px_minmax(0,1fr)_360px]">
               <aside className="hidden border-r border-black/5 bg-white/78 backdrop-blur xl:flex xl:flex-col xl:items-center xl:justify-between xl:px-3 xl:py-6">
                 <div className="flex flex-col items-center gap-3">
                   <button
@@ -3220,14 +3537,14 @@ export default function CareerPulsePage() {
               </aside>
 
               <section className="relative min-h-0">
-                <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 py-4 sm:px-6">
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
                   <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 shadow-sm backdrop-blur">
                     Reels
                   </div>
                   <div className="hidden items-center gap-2 rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-bold text-slate-500 shadow-sm backdrop-blur sm:inline-flex">
                     Scroll or use keyboard arrows
                   </div>
-                  <div className="flex items-center gap-2 xl:hidden">
+                  <div className="pointer-events-auto flex items-center gap-2 xl:hidden">
                     <button
                       type="button"
                       onClick={() => setViewMode("home")}
@@ -3241,7 +3558,7 @@ export default function CareerPulsePage() {
                 <div
                   ref={reelViewportRef}
                   tabIndex={-1}
-                  className="h-[100dvh] snap-y snap-mandatory overflow-y-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  className="h-full min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-y-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
                   {reelPosts.length ? (
                     reelPosts.map((post, index) => (
@@ -3252,7 +3569,7 @@ export default function CareerPulsePage() {
                           reelRefs.current[index] = node;
                         }}
                         data-index={index}
-                        className="flex h-[100dvh] snap-center items-center justify-center px-3 py-6 sm:px-6"
+                        className="flex h-full min-h-full snap-center items-center justify-center px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] sm:px-6"
                       >
                         <ReelSlide
                           post={post}
@@ -3284,7 +3601,7 @@ export default function CareerPulsePage() {
                       </div>
                     ))
                   ) : (
-                    <div className="flex h-[100dvh] items-center justify-center px-4 py-8">
+                    <div className="flex h-full min-h-full items-center justify-center px-4 py-8">
                       <div className="w-full max-w-[440px] overflow-hidden rounded-[34px] border border-white/10 bg-[#0b0b0c] px-6 py-14 text-center text-white shadow-[0_42px_120px_rgba(0,0,0,0.35)]">
                         <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-2xl">
                           <FiPlayCircle />
@@ -3693,7 +4010,7 @@ export default function CareerPulsePage() {
   deleting={messagesPanel.deleting}
   requests={messagesPanel.requests}
 
-  // ✅🔥 MAIN FIX
+  // âœ…ðŸ”¥ MAIN FIX
   onSelectThread={(thread) => {
     messagesPanelRef.current = {
       ...messagesPanelRef.current,
@@ -4217,10 +4534,11 @@ export default function CareerPulsePage() {
                 <div className="mx-auto aspect-[9/16] w-full max-w-[320px] overflow-hidden rounded-[28px] border border-white/10 bg-[radial-gradient(circle_at_top,#262626_0%,#111111_48%,#050505_100%)] p-3 shadow-[0_26px_80px_rgba(15,23,42,0.24)]">
                   <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22px]">
                     {String(storyComposer.file?.type || "").startsWith("video/") ? (
-                      <video src={storyPreview} autoPlay loop muted playsInline disablePictureInPicture controlsList="nofullscreen nodownload noremoteplayback" className="max-h-full max-w-full object-contain" />
+                      <video src={storyPreview} autoPlay loop muted={storyComposer.videoMuted} playsInline disablePictureInPicture controlsList="nofullscreen nodownload noremoteplayback" style={{ filter: `brightness(${storyComposer.brightness}%) contrast(${storyComposer.contrast}%) saturate(${storyComposer.saturation}%) blur(${storyComposer.blur}px) ${canvasFilterFor(storyComposer.filter)}`, transform: `rotate(${storyComposer.rotation}deg) scaleX(${storyComposer.flipX ? -1 : 1})` }} className="max-h-full max-w-full object-contain" />
                     ) : (
-                      <img src={storyPreview} alt="Story preview" className="max-h-full max-w-full object-contain" />
+                      <img src={storyPreview} alt="Story preview" style={{ objectFit: storyComposer.crop, filter: `brightness(${storyComposer.brightness}%) contrast(${storyComposer.contrast}%) saturate(${storyComposer.saturation}%) blur(${storyComposer.blur}px) ${canvasFilterFor(storyComposer.filter)}`, transform: `rotate(${storyComposer.rotation}deg) scaleX(${storyComposer.flipX ? -1 : 1})`, border: `${storyComposer.borderWidth}px solid ${storyComposer.borderColor}`, borderRadius: `${storyComposer.rounded}px`, boxShadow: storyComposer.shadow ? "0 16px 36px rgba(0,0,0,.45)" : "none" }} className="max-h-full max-w-full object-contain" />
                     )}
+                    {storyComposer.textOverlay ? <span className="pointer-events-none absolute max-w-[85%] rounded-xl bg-black/35 px-3 py-2 text-center text-xl font-black text-white">{storyComposer.textOverlay}</span> : null}{storyComposer.sticker ? <span className="pointer-events-none absolute bottom-1/3 text-5xl">{storyComposer.sticker}</span> : null}{storyComposer.overlayFile ? <img src={URL.createObjectURL(storyComposer.overlayFile)} alt="Overlay preview" className="pointer-events-none absolute max-h-24 max-w-24 object-contain" style={{ left: `${storyComposer.overlayX}%`, top: `${storyComposer.overlayY}%`, transform: "translate(-50%, -50%) scale(1)" }} /> : null}
                   </div>
                 </div>
               </div>
@@ -4262,7 +4580,24 @@ export default function CareerPulsePage() {
                 </div>
               </div>
 
-              <div className="rounded-[24px] border border-slate-200 bg-white px-4 py-4">
+              <div className="rounded-[24px] border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Story editor</p><p className="mt-1 text-sm text-slate-600">32 editing tools</p></div><button type="button" onClick={() => setStoryToolMenuOpen((open) => !open)} aria-label="Story tools" className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 text-xl font-black">•••</button></div>
+                {storyToolMenuOpen ? <div className="mt-4 rounded-[22px] border border-slate-200 bg-slate-50 p-3"><input value={storyToolSearch} onChange={(event) => setStoryToolSearch(event.target.value)} placeholder="Search tools" className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"/><div className="mt-3 grid max-h-52 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4">{storyToolOptions.filter((tool) => tool.label.toLowerCase().includes(storyToolSearch.toLowerCase())).map((tool) => <button key={tool.key} type="button" onClick={() => { setStoryComposer((prev) => ({ ...prev, activeTool: tool.key, toolsOpen: true, ...(tool.key === "Rotate" ? { rotation: (Number(prev.rotation || 0) + 90) % 360 } : {}), ...(tool.key === "Flip" ? { flipX: !prev.flipX } : {}), ...(tool.key === "Warm" ? { filter: "warm" } : {}), ...(tool.key === "Bright" ? { filter: "bright" } : {}), ...(tool.key === "Mono" ? { filter: "mono" } : {}), ...(tool.key === "Soft" ? { filter: "soft" } : {}), ...(tool.key === "Shadow" ? { shadow: !prev.shadow } : {}), ...(tool.key === "Mute" ? { videoMuted: !prev.videoMuted } : {}), ...(tool.key === "Crop" ? { crop: prev.crop === "cover" ? "contain" : "cover" } : {}) })); setStoryToolSearch(""); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs font-bold">{tool.label}</button>)}</div></div> : null}
+                {storyComposer.toolsOpen ? <div className="mt-4 space-y-3 rounded-[22px] border border-slate-200 p-4"><div className="flex items-center justify-between"><p className="font-black">{storyComposer.activeTool}</p><button type="button" onClick={() => setStoryComposer((prev) => ({ ...prev, toolsOpen: false }))} className="text-xs font-bold">Done</button></div>
+                  {["Brightness", "Contrast", "Saturation", "Blur", "Vignette", "Grain", "Border", "Corners", "Overlay size", "Overlay position"].includes(storyComposer.activeTool) ? <input type="range" min="0" max={storyComposer.activeTool === "Brightness" || storyComposer.activeTool === "Contrast" || storyComposer.activeTool === "Saturation" ? 200 : 100} value={getStoryToolValue(storyComposer, storyComposer.activeTool) ?? 0} onChange={(event) => setStoryComposer((prev) => { const keys = { Brightness: "brightness", Contrast: "contrast", Saturation: "saturation", Blur: "blur", Vignette: "vignette", Grain: "grain", Border: "borderWidth", Corners: "rounded", "Overlay size": "overlayScale", "Overlay position": "overlayX" }; return { ...prev, [keys[prev.activeTool]]: Number(event.target.value) }; })} className="w-full accent-slate-900"/> : null}
+                  {storyComposer.activeTool === "Crop" || storyComposer.activeTool === "Resize" ? <select value={storyComposer.crop} onChange={(event) => setStoryComposer((prev) => ({ ...prev, crop: event.target.value }))} className="h-11 w-full rounded-xl border border-slate-200 px-3"><option value="cover">Fill story frame</option><option value="contain">Fit image</option></select> : null}
+                  {storyComposer.activeTool === "Overlay" ? <><input type="file" accept="image/*" onChange={(event) => handleStoryOverlayFile(event.target.files?.[0])}/>{storyComposer.overlayFile ? <button type="button" onClick={() => setStoryComposer((prev) => ({ ...prev, overlayFile: null }))}>Remove overlay</button> : null}</> : null}
+                  {storyComposer.activeTool === "Overlay position" && storyComposer.overlayFile ? <input aria-label="Overlay vertical position" type="range" min="0" max="100" value={storyComposer.overlayY} onChange={(event) => setStoryComposer((prev) => ({ ...prev, overlayY: Number(event.target.value) }))} className="w-full"/> : null}
+                  {storyComposer.activeTool === "Text" || storyComposer.activeTool === "Caption" ? <textarea value={storyComposer.activeTool === "Caption" ? storyComposer.caption : storyComposer.textOverlay} maxLength={storyComposer.activeTool === "Caption" ? 300 : 120} onChange={(event) => setStoryComposer((prev) => ({ ...prev, [prev.activeTool === "Caption" ? "caption" : "textOverlay"]: event.target.value }))} placeholder="Add text" className="w-full rounded-xl border p-3"/> : null}
+                  {storyComposer.activeTool === "Text color" || storyComposer.activeTool === "Background" || storyComposer.activeTool === "Border" ? <input type="color" value={storyComposer.activeTool === "Text color" ? storyComposer.textColor : storyComposer.activeTool === "Border" ? storyComposer.borderColor : storyComposer.backgroundColor} onChange={(event) => setStoryComposer((prev) => ({ ...prev, [prev.activeTool === "Text color" ? "textColor" : prev.activeTool === "Border" ? "borderColor" : "backgroundColor"]: event.target.value }))}/> : null}
+                  {storyComposer.activeTool === "Text placement" ? <select value={storyComposer.textPosition} onChange={(event) => setStoryComposer((prev) => ({ ...prev, textPosition: event.target.value }))}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select> : null}
+                  {storyComposer.activeTool === "Text backdrop" || storyComposer.activeTool === "Shadow" || storyComposer.activeTool === "Mute" ? <label className="flex items-center gap-2"><input type="checkbox" checked={storyComposer.activeTool === "Text backdrop" ? storyComposer.textBackground : storyComposer.activeTool === "Shadow" ? storyComposer.shadow : storyComposer.videoMuted} onChange={(event) => setStoryComposer((prev) => ({ ...prev, [prev.activeTool === "Text backdrop" ? "textBackground" : prev.activeTool === "Shadow" ? "shadow" : "videoMuted"]: event.target.checked }))}/>{storyComposer.activeTool}</label> : null}
+                  {storyComposer.activeTool === "Emoji" ? <div className="flex flex-wrap gap-2">{["✨", "❤️", "🔥", "👏", "🎉", "💼", "⭐", "🌈", "💡", "🚀", "😊", "💯"].map((emoji) => <button key={emoji} type="button" onClick={() => setStoryComposer((prev) => ({ ...prev, sticker: prev.sticker === emoji ? "" : emoji }))} className="h-10 w-10 rounded-xl border text-xl">{emoji}</button>)}</div> : null}
+                  {storyComposer.activeTool === "Speed" ? <select value={storyComposer.videoSpeed} onChange={(event) => setStoryComposer((prev) => ({ ...prev, videoSpeed: Number(event.target.value) }))}><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select> : null}
+                  {storyComposer.activeTool === "Trim" ? <div className="grid grid-cols-2 gap-2"><input aria-label="Trim start" type="number" min="0" value={storyComposer.videoStart} onChange={(event) => setStoryComposer((prev) => ({ ...prev, videoStart: Number(event.target.value) }))}/><input aria-label="Trim end" type="number" min="1" value={storyComposer.videoEnd || 60} onChange={(event) => setStoryComposer((prev) => ({ ...prev, videoEnd: Number(event.target.value) }))}/></div> : null}
+                  {storyComposer.activeTool === "Music" ? <button type="button" onClick={openStoryMusicPicker} disabled={!canAttachStoryMusic}>Choose music</button> : null}{storyComposer.activeTool === "Expiry" ? <p>Choose expiry below.</p> : null}
+                </div> : null}
+              </div>              <div className="rounded-[24px] border border-slate-200 bg-white px-4 py-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Story music</p>
@@ -4519,7 +4854,7 @@ export default function CareerPulsePage() {
                         <p className="truncate text-sm font-black text-slate-900">{track.title}</p>
                         <p className="truncate text-xs text-slate-500">{track.artist}</p>
                         <p className="truncate text-[11px] text-slate-400">
-                          {track.album ? `${track.album} • ` : ""}
+                          {track.album ? `${track.album} â€¢ ` : ""}
                           {durationLabel(track.durationSeconds)}
                         </p>
                       </div>
@@ -4622,6 +4957,9 @@ export default function CareerPulsePage() {
             <p className="mt-2 text-sm leading-7 text-white/70">Upload reels, images, banners, videos, or documents and they will flow straight into the reel-style experience.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={openStoryComposer} className="rounded-[24px] border border-slate-200 bg-white p-4 text-left transition hover:bg-slate-50">
+              <div className="flex items-center gap-3"><span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-700"><FiClock /></span><span><span className="block text-sm font-extrabold">Story</span><span className="text-xs text-slate-500">Photo or video that expires</span></span></div>
+            </button>
             {postTypeOptions.map((option) => (
               <button key={option.value} type="button" onClick={() => setComposer((prev) => ({ ...prev, type: option.value }))} className={`rounded-[24px] border p-4 text-left transition ${composer.type === option.value ? "border-[#111111] bg-slate-900 text-white shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
                 <div className="flex items-center gap-3">
@@ -4673,7 +5011,7 @@ export default function CareerPulsePage() {
           </label>
           {composerPreview ? (
             <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-slate-950">
-              {String(composer.file?.type || "").startsWith("video/") ? <video src={composerPreview} controls className="max-h-[460px] w-full object-contain" /> : <img src={composerPreview} alt="Preview" className="max-h-[460px] w-full object-contain" />}
+              {String(composer.file?.type || "").startsWith("video/") ? <video src={composerPreview} controls muted={composer.videoMuted} style={{ filter: canvasFilterFor(composer.filter), playbackRate: composer.videoSpeed }} className="max-h-[460px] w-full object-contain" /> : <img src={composerPreview} alt="Preview" style={{ filter: canvasFilterFor(composer.filter) }} className="max-h-[460px] w-full object-contain" />}
             </div>
           ) : composer.file ? (
             <div className="flex items-center justify-between rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-3">
@@ -4691,6 +5029,16 @@ export default function CareerPulsePage() {
               </button>
             </div>
           ) : null}
+          {composer.file && (String(composer.file.type || "").startsWith("image/") || String(composer.file.type || "").startsWith("video/")) ? <div className="rounded-[24px] border border-slate-200 bg-white p-4">
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Effects and edits</p>
+            <div className="mt-3 flex flex-wrap gap-2">{mediaFilters.map((filter) => <button key={filter.value} type="button" onClick={() => setComposer((prev) => ({ ...prev, filter: filter.value }))} className={`rounded-full border px-4 py-2 text-sm font-bold ${composer.filter === filter.value ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{filter.label}</button>)}</div>
+            {String(composer.file.type || "").startsWith("video/") ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-bold text-slate-600">Start second<input type="number" min="0" step="0.1" value={composer.videoStart} onChange={(event) => setComposer((prev) => ({ ...prev, videoStart: Math.max(0, Number(event.target.value || 0)) }))} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3" /></label>
+              <label className="text-xs font-bold text-slate-600">End second<input type="number" min="0.25" step="0.1" value={composer.videoEnd} onChange={(event) => setComposer((prev) => ({ ...prev, videoEnd: Math.max(0, Number(event.target.value || 0)) }))} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3" /></label>
+              <label className="text-xs font-bold text-slate-600">Playback speed<select value={composer.videoSpeed} onChange={(event) => setComposer((prev) => ({ ...prev, videoSpeed: Number(event.target.value) }))} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+              <label className="flex items-center gap-2 text-sm font-bold text-slate-700"><input type="checkbox" checked={composer.videoMuted} onChange={(event) => setComposer((prev) => ({ ...prev, videoMuted: event.target.checked }))} />Mute video audio</label>
+            </div> : null}
+          </div> : null}
         </div>
       </Modal>
 
@@ -4830,3 +5178,5 @@ export default function CareerPulsePage() {
     </div>
   );
 }
+
+

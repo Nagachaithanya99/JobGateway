@@ -95,7 +95,7 @@ export default function AuthShowcase({
   }, []);
 
   return (
-    <div className="relative h-full overflow-hidden rounded-[34px] border border-white/50 bg-[#0f1c5a] text-white shadow-[0_28px_90px_rgba(37,99,235,0.20)]">
+    <div className="relative h-full min-h-[430px] overflow-hidden rounded-[34px] border border-white/50 bg-[#0f1c5a] text-white shadow-[0_28px_90px_rgba(37,99,235,0.20)]">
       <div className="absolute inset-0">
         {AUTH_SLIDES.map((slide, index) => (
           <video

@@ -1965,7 +1965,11 @@ export async function getCareerPulseFeed(req, res, next) {
               _id: new mongoose.Types.ObjectId(focusPostId),
             }).lean()
           : null,
-        SocialNotification.countDocuments({ user: viewer._id, readAt: null }),
+        SocialNotification.countDocuments({
+          user: viewer._id,
+          readAt: null,
+          createdAt: { $gte: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30) },
+        }),
         MessageThread.find({
           source: "social",
           $or: [{ student: viewer._id }, { company: viewer._id }],
@@ -3094,16 +3098,22 @@ export async function getCareerPulseNotifications(req, res, next) {
     const viewer = req.user;
     const limit = Math.max(10, Math.min(60, Number(req.query?.limit || 30)));
 
+    const query = {
+      user: viewer._id,
+      createdAt: { $gte: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30) },
+    };
     const [rows, unreadCount] = await Promise.all([
-      SocialNotification.find({ user: viewer._id })
+      SocialNotification.find(query)
         .sort({ createdAt: -1 })
         .limit(limit)
         .lean(),
-      SocialNotification.countDocuments({ user: viewer._id, readAt: null }),
+      SocialNotification.countDocuments({ ...query, readAt: null }),
     ]);
 
+    const notifications = rows.map(mapNotification);
+
     return res.json({
-      notifications: rows.map(mapNotification),
+      notifications,
       unreadCount,
     });
   } catch (error) {
@@ -3126,7 +3136,11 @@ export async function markCareerPulseNotificationsRead(req, res, next) {
 
     await SocialNotification.updateMany(query, { $set: { readAt: new Date() } });
 
-    const unreadCount = await SocialNotification.countDocuments({ user: viewer._id, readAt: null });
+    const unreadCount = await SocialNotification.countDocuments({
+      user: viewer._id,
+      readAt: null,
+      createdAt: { $gte: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30) },
+    });
 
     return res.json({
       success: true,

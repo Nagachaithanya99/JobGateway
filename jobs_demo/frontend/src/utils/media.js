@@ -142,8 +142,8 @@ export async function optimizeVideoSenderForInterview(sender) {
       const currentBitrate = Number(encoding?.maxBitrate);
       return {
         ...encoding,
-        maxBitrate: Number.isFinite(currentBitrate) && currentBitrate > 0 ? Math.min(currentBitrate, 900000) : 900000,
-        maxFramerate: 24,
+        maxBitrate: Number.isFinite(currentBitrate) && currentBitrate > 0 ? Math.min(currentBitrate, 1800000) : 1800000,
+        maxFramerate: 30,
       };
     });
 
