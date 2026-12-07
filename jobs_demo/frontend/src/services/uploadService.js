@@ -9,7 +9,7 @@ export const uploadResume = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/resume", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 
@@ -18,7 +18,7 @@ export const uploadMessageAttachment = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/message-attachment", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 
@@ -27,7 +27,7 @@ export const uploadContentImage = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/content-image", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 
@@ -36,7 +36,7 @@ export const uploadCompanyLogo = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/company-logo", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 
@@ -45,7 +45,7 @@ export const uploadStudentAvatar = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/student-avatar", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 
@@ -54,7 +54,7 @@ export const uploadAdMedia = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/ad-media", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 
@@ -67,7 +67,7 @@ export const uploadSocialMedia = async (file) => {
   formData.append("file", file);
 
   return api.post("/upload/social-media", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
 };
 

@@ -135,6 +135,8 @@ function calcProfileCompletion(student = {}) {
   return Math.round((done / total) * 100);
 }
 
+const PROFILE_COMPLETION_APPLY_THRESHOLD = 85;
+
 function hasResumeReady(student = {}) {
   const profile = safeObj(student.studentProfile);
   const resume = safeObj(student.resume);
@@ -405,12 +407,13 @@ export const applyStudentJob = async (req, res, next) => {
       });
     }
 
-    if (needsStudentProfile && profileCompletion < 100) {
+    if (needsStudentProfile && profileCompletion < PROFILE_COMPLETION_APPLY_THRESHOLD) {
       return res.status(400).json({
         ok: false,
         profileIncomplete: true,
         profileCompletion,
-        message: "Complete your profile before applying",
+        requiredProfileCompletion: PROFILE_COMPLETION_APPLY_THRESHOLD,
+        message: `Your profile must be at least ${PROFILE_COMPLETION_APPLY_THRESHOLD}% complete before applying`,
       });
     }
 

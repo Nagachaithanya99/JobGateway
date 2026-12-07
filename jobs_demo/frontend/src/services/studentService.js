@@ -84,7 +84,7 @@ export const uploadAvatar = async (file, token) => {
   return api.post(
     "/student/profile/upload-avatar",
     fd,
-    authConfig(token, { headers: { "Content-Type": "multipart/form-data" } })
+    authConfig(token, { headers: { "Content-Type": undefined } })
   );
 };
  

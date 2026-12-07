@@ -1855,6 +1855,7 @@ import {
   withdrawApplication,
   getRecentUsers,
 } from "../../services/studentService.js";
+import { uploadSocialMedia } from "../../services/uploadService.js";
 
 // ─── SweetAlert2 helpers ──────────────────────────────────────────────────────
 const swalBase = {
@@ -2327,12 +2328,31 @@ function SkillsModal({open,onClose,skills,onChange}){
 
 // ─── PROJECTS MODAL ───────────────────────────────────────────────────────────
 function newProject(){return {id:`pr_${Date.now()}`,title:"",description:"",techStack:"",hashtags:"",imageUrl:"",liveUrl:"",githubUrl:"",daysToComplete:""};}
-function ProjectsModal({open,onClose,projects,onChange}){
-  const [local,setLocal]=useState([]); const fileRefs=useRef({});
+function ProjectsModal({open,onClose,projects,onSave,saving=false}){
+  const [local,setLocal]=useState([]); const [uploadingImage,setUploadingImage]=useState(false); const fileRefs=useRef({});
   useEffect(()=>{if(open)setLocal(projects.length?[...projects]:[newProject()]);},[open]);
   const upd=(id,field,value)=>setLocal(p=>p.map(x=>x.id===id?{...x,[field]:value}:x));
-  const pickImg=(id,e)=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>upd(id,"imageUrl",ev.target.result);r.readAsDataURL(f);};
-  const save=()=>{onChange(local.filter(p=>p.title.trim()));onClose();toast("Projects saved!","success");};
+  const pickImg=async(id,e)=>{
+    const file=e.target.files?.[0];
+    if(!file)return;
+    e.target.value="";
+    if(!file.type.startsWith("image/")){toast("Choose an image file","error");return;}
+    if(file.size>10*1024*1024){toast("Project images must be 10 MB or smaller","error");return;}
+    setUploadingImage(true);
+    try{
+      const response=await uploadSocialMedia(file);
+      const imageUrl=response?.data?.mediaUrl||"";
+      if(!imageUrl)throw new Error(response?.data?.message||"Image upload did not return a URL");
+      upd(id,"imageUrl",imageUrl);
+      toast("Project image uploaded","success");
+    }catch(error){
+      toast(error?.response?.data?.message||error?.message||"Project image upload failed","error");
+    }finally{setUploadingImage(false);}
+  };
+  const save=async()=>{
+    const saved=await onSave(local.filter(p=>p.title.trim()));
+    if(saved)onClose();
+  };
   return (
     <Modal open={open} onClose={onClose} title="Add / Edit Projects" wide>
       <div className="space-y-6">{local.map((pr,idx)=>(
@@ -2343,7 +2363,7 @@ function ProjectsModal({open,onClose,projects,onChange}){
           </div>
           <div className="p-4 space-y-3">
             {pr.imageUrl?<div className="relative group rounded-xl overflow-hidden h-36 bg-slate-200"><img src={pr.imageUrl} alt="" className="w-full h-full object-cover"/><button onClick={()=>upd(pr.id,"imageUrl","")} className="absolute top-2 right-2 h-7 w-7 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition hover:bg-red-500"><FiTrash2 size={12}/></button></div>
-              :<div className="flex gap-2"><input type="file" accept="image/*" className="hidden" ref={el=>fileRefs.current[pr.id]=el} onChange={e=>pickImg(pr.id,e)}/><button onClick={()=>fileRefs.current[pr.id]?.click()} className="flex-1 py-4 rounded-xl border-2 border-dashed border-slate-200 text-xs text-slate-500 hover:border-blue-300 hover:bg-blue-50 transition flex items-center justify-center gap-2"><FiImage size={14}/>Upload image</button><input value={pr.imageUrl} onChange={e=>upd(pr.id,"imageUrl",e.target.value)} placeholder="Or paste URL…" className="flex-1 rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400 bg-white"/></div>}
+              :<div className="flex gap-2"><input type="file" accept="image/*" className="hidden" ref={el=>fileRefs.current[pr.id]=el} onChange={e=>pickImg(pr.id,e)}/><button type="button" disabled={uploadingImage} onClick={()=>fileRefs.current[pr.id]?.click()} className="flex-1 py-4 rounded-xl border-2 border-dashed border-slate-200 text-xs text-slate-500 hover:border-blue-300 hover:bg-blue-50 transition flex items-center justify-center gap-2 disabled:opacity-50"><FiImage size={14}/>{uploadingImage?"Uploading…":"Upload image"}</button><input value={pr.imageUrl} onChange={e=>upd(pr.id,"imageUrl",e.target.value)} placeholder="Or paste URL…" className="flex-1 rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400 bg-white"/></div>}
             <div className="grid grid-cols-2 gap-3">
               <Inp label="Project Name *" value={pr.title} onChange={e=>upd(pr.id,"title",e.target.value)} placeholder="My Awesome App" className="col-span-2"/>
               <Txta label="Description" value={pr.description} onChange={e=>upd(pr.id,"description",e.target.value)} placeholder="What does this project do?" className="h-24 w-full col-span-2"/>
@@ -2357,7 +2377,7 @@ function ProjectsModal({open,onClose,projects,onChange}){
         </div>
       ))}</div>
       <button onClick={()=>setLocal(p=>[...p,newProject()])} className="w-full py-3 rounded-2xl border-2 border-dashed border-blue-200 text-sm text-blue-600 font-bold hover:bg-blue-50 transition flex items-center justify-center gap-2"><FiPlus/>Add Another Project</button>
-      <button onClick={save} className="w-full py-3 rounded-xl text-white text-sm font-bold bg-blue-500 hover:bg-blue-600 shadow-sm">Save All Projects</button>
+      <button onClick={save} disabled={saving||uploadingImage} className="w-full py-3 rounded-xl text-white text-sm font-bold bg-blue-500 hover:bg-blue-600 shadow-sm disabled:opacity-60">{saving?"Saving Projects…":"Save All Projects"}</button>
     </Modal>
   );
 }
@@ -2623,24 +2643,24 @@ export default function Profile() {
   };
 
   // ── Save profile to MongoDB ──────────────────────────────────────────────────
-  const save=async()=>{
-    if(!form.personal.fullName.trim()){toast("Please enter your full name","warning");return;}
+  const save=async(formToSave=form)=>{
+    if(!String(formToSave.personal.fullName||"").trim()){toast("Please enter your full name","warning");return false;}
     try{
       setSaving(true);
       const t=await getToken();
       const payload={
-        name:form.personal.fullName,phone:form.personal.phone,
-        location:form.personal.location,linkedin:form.personal.linkedin,portfolio:form.personal.portfolio,
-        avatarUrl:form.personal.avatarUrl,profileImageUrl:form.personal.avatarUrl,imageUrl:form.personal.avatarUrl,
+        name:formToSave.personal.fullName,phone:formToSave.personal.phone,
+        location:formToSave.personal.location,linkedin:formToSave.personal.linkedin,portfolio:formToSave.personal.portfolio,
+        avatarUrl:formToSave.personal.avatarUrl,profileImageUrl:formToSave.personal.avatarUrl,imageUrl:formToSave.personal.avatarUrl,
         studentProfile:{
-          personal:form.personal,
-          education:safeArr(form.education).map(({id,...r})=>r),
-          skills:safeArr(form.skills).flatMap(s=>parseSkillsText(typeof s==="string"?s:s?.name||"")).filter(Boolean),
-          fresher:form.fresher,
-          experience:safeArr(form.experience).map(({id,...r})=>r),
-          projects:safeArr(form.projects).map(({id,...r})=>r),
-          preferred:{...form.preferred,subCategory:form.preferred.subcategory||"",expectedSalary:form.preferred.salary||""},
-          resumeMeta:{fileName:form.resume.fileName,size:form.resume.size,updatedAt:form.resume.updatedAt},
+          personal:formToSave.personal,
+          education:safeArr(formToSave.education).map(({id,...r})=>r),
+          skills:safeArr(formToSave.skills).flatMap(s=>parseSkillsText(typeof s==="string"?s:s?.name||"")).filter(Boolean),
+          fresher:formToSave.fresher,
+          experience:safeArr(formToSave.experience).map(({id,...r})=>r),
+          projects:safeArr(formToSave.projects).map(({id,...r})=>r),
+          preferred:{...formToSave.preferred,subCategory:formToSave.preferred.subcategory||"",expectedSalary:formToSave.preferred.salary||""},
+          resumeMeta:{fileName:formToSave.resume.fileName,size:formToSave.resume.size,updatedAt:formToSave.resume.updatedAt},
         },
       };
       const saveRes=await studentUpdateProfile(payload,t);
@@ -2650,10 +2670,12 @@ export default function Profile() {
       setForm(next);setInitialForm(next);setDirty(false);
       toast("Profile saved! ✓","success");
       sweet.success("Profile Saved!","All your changes have been saved to the database.");
+      return true;
     }catch(err){
       const msg=err?.response?.data?.message||"Save failed";
       toast(msg,"error");
       sweet.error("Save Failed",msg);
+      return false;
     }finally{setSaving(false);}
   };
 
@@ -2854,7 +2876,7 @@ export default function Profile() {
       {/* ── MODALS ──────────────────────────────────────────────────────── */}
       <AboutModal open={modal==="about"} onClose={closeModal} value={form.personal.about} onSave={v=>{setPersonal("about",v);setDirty(true);}}/>
       <SkillsModal open={modal==="skills"} onClose={closeModal} skills={form.skills} onChange={skills=>{setForm(p=>({...p,skills}));setDirty(true);}}/>
-      <ProjectsModal open={modal==="projects"} onClose={closeModal} projects={form.projects} onChange={projects=>{setForm(p=>({...p,projects}));setDirty(true);}}/>
+      <ProjectsModal open={modal==="projects"} onClose={closeModal} projects={form.projects} saving={saving} onSave={projects=>{const nextForm={...form,projects};setForm(nextForm);setDirty(true);return save(nextForm);}}/>
       <AvatarModal open={modal==="avatar"} onClose={closeModal} currentUrl={form.personal.avatarUrl} onUpload={url=>{setPersonal("avatarUrl",url);setDirty(true);}} onUrlSelect={url=>{setPersonal("avatarUrl",url);setDirty(true);}}/>
       <CoverModal open={modal==="cover"} onClose={closeModal} onSelect={url=>{setPersonal("coverPhoto",url);setDirty(true);}}/>
       <EducationModal open={modal==="education"} onClose={closeModal} education={form.education} onChange={ed=>{setForm(p=>({...p,education:ed}));setDirty(true);}}/>

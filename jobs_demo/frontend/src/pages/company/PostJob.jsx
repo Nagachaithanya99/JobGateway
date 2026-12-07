@@ -1163,7 +1163,7 @@ export default function PostJob() {
               </div>
               {[
                 ["Require Resume Upload", "requireResume"],
-                ["Require Profile 100% completion", "requireProfile100"],
+                ["Require 85% profile completion", "requireProfile100"],
                 ["One-Click Apply enabled", "oneClickApply"],
                 ["Allow WhatsApp contact button", "allowWhatsapp"],
                 ["Allow Call Now button", "allowCall"],

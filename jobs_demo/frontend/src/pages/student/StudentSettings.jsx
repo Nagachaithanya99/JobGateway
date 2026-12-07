@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Modal from "../../components/common/Modal";
 import { showSweetToast } from "../../utils/sweetAlert.js";
+import { PROFILE_COMPLETION_APPLY_THRESHOLD } from "../../utils/profileCompletion.js";
 import {
   studentGetSettings,
   studentSaveSettings,
@@ -105,7 +106,7 @@ export default function StudentSettings() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
 
   const [profileCompletion, setProfileCompletion] = useState(80);
-  const disableOneClick = profileCompletion < 100;
+  const disableOneClick = profileCompletion < PROFILE_COMPLETION_APPLY_THRESHOLD;
 
   useEffect(() => {
     let alive = true;

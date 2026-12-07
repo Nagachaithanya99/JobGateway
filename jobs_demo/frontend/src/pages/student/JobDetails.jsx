@@ -6,6 +6,7 @@ import useAuth from "../../hooks/useAuth.js";
 import { jobsGetById } from "../../services/jobsService.js";
 import { studentApplyJob, studentGetSavedJobs, studentMe, studentMyApplications, studentSearchJobs, studentToggleSaveJob } from "../../services/studentService.js";
 import { toAbsoluteMediaUrl } from "../../utils/media.js";
+import { PROFILE_COMPLETION_APPLY_THRESHOLD } from "../../utils/profileCompletion.js";
 
 function initials(name = "") {
   return name.split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
@@ -172,7 +173,9 @@ export default function JobDetails() {
       return;
     }
     const completion = await ensureLatestCompletion();
-    if (completion < 100) {
+    const requirement = String(job?.applicantProfileRequirement || "both").toLowerCase();
+    const needsStudentProfile = job?.requireProfile100 || ["student_profile", "both"].includes(requirement);
+    if (needsStudentProfile && completion < PROFILE_COMPLETION_APPLY_THRESHOLD) {
       setIncompleteModalOpen(true);
       return;
     }

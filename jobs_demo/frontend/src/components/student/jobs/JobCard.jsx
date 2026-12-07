@@ -157,7 +157,7 @@ export default function JobCard({
   const requirementBadges = [
     job?.oneClickApply ? "1-click apply" : "",
     job?.requireResume ? "Resume required" : "",
-    job?.requireProfile100 ? "100% profile required" : "",
+    job?.requireProfile100 ? "85% profile required" : "",
     screening,
   ].filter(Boolean);
 

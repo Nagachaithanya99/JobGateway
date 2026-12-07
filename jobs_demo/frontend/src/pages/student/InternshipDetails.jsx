@@ -11,6 +11,7 @@ import StatusPopup from "../../components/common/StatusPopup.jsx";
 import useAuth from "../../hooks/useAuth.js";
 import api from "../../services/api.js";
 import { studentApplyJob, studentMe, studentMyApplications } from "../../services/studentService.js";
+import { PROFILE_COMPLETION_APPLY_THRESHOLD } from "../../utils/profileCompletion.js";
 
 import hero from "../../assets/images/student-internship/internship-details-hero.png";
 
@@ -188,12 +189,12 @@ export default function InternshipDetails() {
       onPrimary: async () => {
         try {
           const completion = await ensureLatestCompletion();
-          if (completion < 100) {
+          if (completion < PROFILE_COMPLETION_APPLY_THRESHOLD) {
             openPopup({
               variant: "warning",
               badge: "Complete Profile",
               title: "Finish your profile before applying",
-              message: "Your profile needs to be fully completed before this application can be submitted.",
+              message: `Your profile must be at least ${PROFILE_COMPLETION_APPLY_THRESHOLD}% complete before this application can be submitted.`,
               details: [`Current profile completion: ${completion}%`],
               primaryLabel: "Complete Profile",
               primaryHref: "/student/profile",
@@ -231,7 +232,7 @@ export default function InternshipDetails() {
               variant: "warning",
               badge: "Complete Profile",
               title: "Finish your profile before applying",
-              message: "Your profile needs to be fully completed before this application can be submitted.",
+              message: `Your profile must be at least ${PROFILE_COMPLETION_APPLY_THRESHOLD}% complete before this application can be submitted.`,
               details: [`Current profile completion: ${completion}%`],
               primaryLabel: "Complete Profile",
               primaryHref: "/student/profile",
