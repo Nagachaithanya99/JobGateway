@@ -3540,7 +3540,7 @@ export default function CareerPulsePage() {
                 </div>
               </aside>
 
-              <section className="relative h-full min-h-0 min-w-0">
+              <section className="absolute inset-0 min-h-0 min-w-0 xl:relative xl:h-full">
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
                   <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.22em] text-slate-500 shadow-sm backdrop-blur">
                     Reels
